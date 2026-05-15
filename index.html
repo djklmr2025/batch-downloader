@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batch Downloader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #07070f;
+    --surface: #0e0e1c;
+    --border:  #1e1e3a;
+    --cyan:    #00e5ff;
+    --pink:    #ff2d78;
+    --green:   #39ff85;
+    --yellow:  #ffe14d;
+    --dim:     #4a4a6a;
+    --text:    #c8c8e8;
+    --mono:    'JetBrains Mono', monospace;
+    --sans:    'Outfit', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,229,255,.015) 2px, rgba(0,229,255,.015) 4px
+    );
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ── Grid bg ── */
+  .grid-bg {
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* ── Glow blobs ── */
+  .blob {
+    position: fixed; border-radius: 50%; filter: blur(120px);
+    pointer-events: none; opacity: .18;
+  }
+  .blob-1 { width:500px;height:500px;background:var(--cyan);top:-150px;left:-100px; }
+  .blob-2 { width:400px;height:400px;background:var(--pink);bottom:-100px;right:-100px; }
+
+  /* ── Layout ── */
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; position: relative; }
+
+  /* ── Header ── */
+  header { text-align: center; margin-bottom: 48px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 12px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 4px;
+    text-transform: uppercase; color: var(--dim); margin-bottom: 20px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 12px var(--cyan);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50%      { opacity:.4; transform:scale(.7); }
+  }
+  h1 {
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 700; line-height: 1;
+    background: linear-gradient(135deg, var(--cyan) 0%, var(--pink) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+  .subtitle { font-size: 14px; color: var(--dim); font-family: var(--mono); }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--pink));
+    opacity: .6;
+  }
+  .card-title {
+    font-size: 11px; font-family: var(--mono);
+    letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before {
+    content: '▶'; font-size: 8px;
+  }
+
+  /* ── Drop zone ── */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--cyan);
+    background: rgba(0,229,255,.04);
+  }
+  .dropzone input { display: none; }
+  .dropzone-icon { font-size: 36px; margin-bottom: 12px; display: block; }
+  .dropzone-text { font-size: 14px; color: var(--dim); }
+  .dropzone-text strong { color: var(--cyan); }
+  .dropzone-hint { font-size: 11px; font-family: var(--mono); color: var(--dim); margin-top: 6px; }
+
+  .dlc-badge {
+    display: inline-block; margin-top: 12px;
+    background: rgba(0,229,255,.1); border: 1px solid var(--cyan);
+    border-radius: 6px; padding: 6px 14px;
+    font-family: var(--mono); font-size: 12px; color: var(--cyan);
+  }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%; min-height: 120px;
+    background: rgba(0,0,0,.3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono); font-size: 13px;
+    padding: 14px 16px; resize: vertical;
+    transition: border-color .2s; outline: none;
+  }
+  textarea:focus { border-color: var(--cyan); }
+  textarea::placeholder { color: var(--dim); }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+
+  .btn {
+    padding: 12px 24px; border-radius: 10px; border: none;
+    font-family: var(--sans); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .2s; display: inline-flex;
+    align-items: center; gap: 8px; white-space: nowrap;
+  }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--cyan), #0097b2);
+    color: #000;
+    box-shadow: 0 0 20px rgba(0,229,255,.3);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 0 30px rgba(0,229,255,.5);
+    transform: translateY(-1px);
+  }
+
+  .btn-zip {
+    background: linear-gradient(135deg, var(--pink), #a00040);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(255,45,120,.2);
+  }
+  .btn-zip:hover:not(:disabled) {
+    box-shadow: 0 0 30px rgba(255,45,120,.4);
+    transform: translateY(-1px);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+  }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--dim); color: var(--text); }
+
+  /* ── Queue ── */
+  #queue-section { display: none; }
+
+  .queue-item {
+    background: rgba(0,0,0,.3);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 10px;
+    transition: border-color .3s;
+  }
+  .queue-item.active  { border-color: var(--cyan); }
+  .queue-item.done    { border-color: var(--green); }
+  .queue-item.error   { border-color: var(--pink); }
+
+  .qi-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .qi-status {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    background: var(--dim);
+    transition: background .3s;
+  }
+  .queue-item.waiting  .qi-status { background: var(--dim); }
+  .queue-item.active   .qi-status { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: pulse 1s infinite; }
+  .queue-item.done     .qi-status { background: var(--green); box-shadow: 0 0 8px var(--green); animation: none; }
+  .queue-item.error    .qi-status { background: var(--pink); animation: none; }
+
+  .qi-name {
+    font-family: var(--mono); font-size: 12px;
+    color: var(--text); flex: 1; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .qi-label {
+    font-size: 10px; font-family: var(--mono);
+    padding: 2px 8px; border-radius: 4px;
+    background: rgba(255,255,255,.06); color: var(--dim);
+  }
+  .queue-item.active .qi-label  { background: rgba(0,229,255,.1); color: var(--cyan); }
+  .queue-item.done   .qi-label  { background: rgba(57,255,133,.1); color: var(--green); }
+  .queue-item.error  .qi-label  { background: rgba(255,45,120,.1); color: var(--pink); }
+
+  .qi-bar-wrap {
+    height: 4px; background: rgba(255,255,255,.06);
+    border-radius: 4px; overflow: hidden; margin-bottom: 6px;
+  }
+  .qi-bar {
+    height: 100%; width: 0%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--cyan), var(--pink));
+    transition: width .4s;
+  }
+  .queue-item.done .qi-bar { width: 100% !important; background: var(--green); }
+  .queue-item.error .qi-bar { background: var(--pink); }
+
+  .qi-log {
+    font-family: var(--mono); font-size: 10px; color: var(--dim);
+    height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ── Files list ── */
+  #files-section { display: none; }
+
+  .file-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    font-family: var(--mono); font-size: 12px;
+  }
+  .file-icon { font-size: 18px; }
+  .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .file-size { color: var(--dim); font-size: 11px; white-space: nowrap; }
+  .file-dl {
+    background: none; border: 1px solid var(--border);
+    color: var(--cyan); border-radius: 6px;
+    padding: 4px 10px; font-size: 11px;
+    cursor: pointer; font-family: var(--mono);
+    transition: all .2s;
+  }
+  .file-dl:hover { border-color: var(--cyan); background: rgba(0,229,255,.08); }
+
+  /* ── Stats bar ── */
+  .stats {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    padding: 16px 20px;
+    background: rgba(0,0,0,.3);
+    border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 20px; font-family: var(--mono); font-size: 12px;
+  }
+  .stat-item { display: flex; flex-direction: column; gap: 2px; }
+  .stat-label { color: var(--dim); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; }
+  .stat-value { color: var(--cyan); font-size: 16px; font-weight: 600; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 32px; right: 32px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 20px;
+    font-family: var(--mono); font-size: 13px;
+    transform: translateY(100px); opacity: 0;
+    transition: all .3s; z-index: 1000;
+    max-width: 320px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.error   { border-color: var(--pink);  color: var(--pink); }
+  #toast.info    { border-color: var(--cyan);  color: var(--cyan); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .btn-row { flex-direction: column; }
+    .btn { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<div class="wrap">
+  <!-- Header -->
+  <header>
+    <div class="logo"><span class="logo-dot"></span>yt-dlp batch tool<span class="logo-dot"></span></div>
+    <h1>Batch Downloader</h1>
+    <p class="subtitle">// pega links · arrastra .dlc · descarga todo o en .zip</p>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats" id="stats" style="display:none">
+    <div class="stat-item"><span class="stat-label">En cola</span><span class="stat-value" id="s-total">0</span></div>
+    <div class="stat-item"><span class="stat-label">Completados</span><span class="stat-value" id="s-done">0</span></div>
+    <div class="stat-item"><span class="stat-label">Errores</span><span class="stat-value" id="s-err">0</span></div>
+    <div class="stat-item"><span class="stat-label">Estado</span><span class="stat-value" id="s-status">IDLE</span></div>
+  </div>
+
+  <!-- Input card -->
+  <div class="card" id="input-card">
+    <!-- DLC Drop -->
+    <div class="card-title">Archivo .dlc</div>
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="dlc-input" accept=".dlc">
+      <span class="dropzone-icon">📦</span>
+      <div class="dropzone-text">
+        <strong>Arrastra tu archivo .dlc aquí</strong><br>
+        <span>o haz click para seleccionarlo</span>
+      </div>
+      <div class="dropzone-hint">.dlc → se descifra automáticamente y carga los links</div>
+      <div id="dlc-status"></div>
+    </div>
+
+    <!-- URL textarea -->
+    <div class="card-title" style="margin-top:24px">Links directos</div>
+    <textarea id="url-input" placeholder="Pega aquí los enlaces, uno por línea:&#10;https://filemoon.top/d/abc123&#10;https://filemoon.top/d/xyz789&#10;..."></textarea>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-start">⬇ Descargar Todo</button>
+      <button class="btn btn-ghost" id="btn-clear-input">✕ Limpiar</button>
+    </div>
+  </div>
+
+  <!-- Queue -->
+  <div class="card" id="queue-section">
+    <div class="card-title">Cola de descarga</div>
+    <div id="queue-list"></div>
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn btn-zip" id="btn-zip">📦 Descargar ZIP con todo</button>
+      <button class="btn btn-ghost" id="btn-clear-files">🗑 Limpiar archivos</button>
+    </div>
+  </div>
+
+  <!-- Files -->
+  <div class="card" id="files-section">
+    <div class="card-title">Archivos descargados</div>
+    <div id="files-list"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Helpers ────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+let toastTimer;
+
+function toast(msg, type = 'info') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function formatBytes(b) {
+  if (!b) return '—';
+  if (b < 1024) return b + ' B';
+  if (b < 1024 ** 2) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1024 ** 3) return (b / 1024 ** 2).toFixed(1) + ' MB';
+  return (b / 1024 ** 3).toFixed(2) + ' GB';
+}
+
+function parsePercent(line) {
+  const m = line.match(/(\d+\.?\d*)%/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+// ── DLC Drop Zone ──────────────────────────────────────────────────────────
+const dz = $('dropzone');
+const dlcInput = $('dlc-input');
+
+dz.addEventListener('click', () => dlcInput.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file?.name.endsWith('.dlc')) processDLC(file);
+  else toast('Solo se aceptan archivos .dlc', 'error');
+});
+dlcInput.addEventListener('change', () => {
+  if (dlcInput.files[0]) processDLC(dlcInput.files[0]);
+});
+
+async function processDLC(file) {
+  $('dlc-status').innerHTML = '<div class="dlc-badge">⏳ Descifrando...</div>';
+  toast('Descifrando archivo .dlc...', 'info');
+
+  const fd = new FormData();
+  fd.append('dlc', file);
+
+  try {
+    const res = await fetch('/api/decrypt-dlc', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!res.ok || data.error) throw new Error(data.error || 'Error al descifrar');
+
+    const links = data.links;
+    $('url-input').value = links.join('\n');
+    $('dlc-status').innerHTML = `<div class="dlc-badge">✓ ${links.length} enlaces extraídos</div>`;
+    toast(`✓ ${links.length} enlaces cargados del DLC`, 'success');
+  } catch (err) {
+    $('dlc-status').innerHTML = `<div class="dlc-badge" style="border-color:var(--pink);color:var(--pink)">✗ ${err.message}</div>`;
+    toast('Error al descifrar el .dlc', 'error');
+  }
+}
+
+// ── Queue state ────────────────────────────────────────────────────────────
+let queue = [];
+let running = false;
+let doneCount = 0;
+let errCount = 0;
+
+function updateStats() {
+  $('s-total').textContent = queue.length;
+  $('s-done').textContent  = doneCount;
+  $('s-err').textContent   = errCount;
+  $('s-status').textContent = running ? 'RUNNING' : (doneCount + errCount >= queue.length && queue.length > 0 ? 'DONE' : 'IDLE');
+  $('stats').style.display = queue.length > 0 ? 'flex' : 'none';
+}
+
+// ── Build queue from textarea ──────────────────────────────────────────────
+$('btn-start').addEventListener('click', () => {
+  const lines = $('url-input').value.trim().split('\n').map(l => l.trim()).filter(l => l.startsWith('http'));
+  if (!lines.length) { toast('Pega al menos un enlace primero', 'error'); return; }
+  if (running) { toast('Ya hay una descarga en curso', 'error'); return; }
+
+  queue = lines.map((url, i) => {
+    // Try to get a nice name from URL
+    const parts = url.split('/');
+    const slug = parts[parts.length - 1] || `archivo_${i + 1}`;
+    return { url, name: slug || `file_${i}`, status: 'waiting', bar: 0 };
+  });
+
+  doneCount = 0; errCount = 0;
+  renderQueue();
+  $('queue-section').style.display = 'block';
+  $('queue-section').scrollIntoView({ behavior: 'smooth' });
+  updateStats();
+  processNext();
+});
+
+function renderQueue() {
+  const list = $('queue-list');
+  list.innerHTML = '';
+  queue.forEach((item, i) => {
+    list.insertAdjacentHTML('beforeend', `
+      <div class="queue-item waiting" id="qi-${i}">
+        <div class="qi-header">
+          <span class="qi-status"></span>
+          <span class="qi-name" title="${item.url}">${item.name}</span>
+          <span class="qi-label" id="qi-lbl-${i}">EN COLA</span>
+        </div>
+        <div class="qi-bar-wrap"><div class="qi-bar" id="qi-bar-${i}"></div></div>
+        <div class="qi-log" id="qi-log-${i}">esperando...</div>
+      </div>
+    `);
+  });
+}
+
+// ── Sequential download ────────────────────────────────────────────────────
+async function processNext() {
+  const idx = queue.findIndex(q => q.status === 'waiting');
+  if (idx === -1) {
+    running = false;
+    updateStats();
+    toast('✓ Todas las descargas completadas', 'success');
+    loadFiles();
+    return;
+  }
+
+  running = true;
+  const item = queue[idx];
+  item.status = 'active';
+  setQIState(idx, 'active', 'DESCARGANDO');
+  updateStats();
+
+  await downloadSSE(item.url, item.name, idx);
+  processNext();
+}
+
+function downloadSSE(url, name, idx) {
+  return new Promise(resolve => {
+    const params = new URLSearchParams({ url, name });
+    const es = new EventSource(`/api/download?${params}`);
+
+    es.onmessage = e => {
+      const { type, data } = JSON.parse(e.data);
+      if (type === 'progress') {
+        $(`qi-log-${idx}`).textContent = data;
+        const pct = parsePercent(data);
+        if (pct !== null) $(`qi-bar-${idx}`).style.width = pct + '%';
+      }
+      if (type === 'log') {
+        $(`qi-log-${idx}`).textContent = data;
+      }
+      if (type === 'done') {
+        es.close();
+        if (data.success) {
+          queue[idx].status = 'done';
+          setQIState(idx, 'done', '✓ LISTO');
+          doneCount++;
+        } else {
+          queue[idx].status = 'error';
+          setQIState(idx, 'error', '✗ ERROR');
+          errCount++;
+        }
+        updateStats();
+        resolve();
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      queue[idx].status = 'error';
+      setQIState(idx, 'error', '✗ ERROR');
+      $(`qi-log-${idx}`).textContent = 'Falló la conexión SSE';
+      errCount++;
+      updateStats();
+      resolve();
+    };
+  });
+}
+
+function setQIState(idx, cls, label) {
+  const el = $(`qi-${idx}`);
+  if (!el) return;
+  el.className = `queue-item ${cls}`;
+  $(`qi-lbl-${idx}`).textContent = label;
+}
+
+// ── ZIP ────────────────────────────────────────────────────────────────────
+$('btn-zip').addEventListener('click', () => {
+  toast('Generando ZIP...', 'info');
+  window.location.href = '/api/zip';
+});
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+$('btn-clear-input').addEventListener('click', () => {
+  $('url-input').value = '';
+  $('dlc-status').innerHTML = '';
+  dlcInput.value = '';
+});
+
+$('btn-clear-files').addEventListener('click', async () => {
+  if (!confirm('¿Borrar todos los archivos descargados?')) return;
+  const res = await fetch('/api/files', { method: 'DELETE' });
+  if (res.ok) { toast('Archivos borrados', 'success'); loadFiles(); }
+});
+
+// ── Files list ────────────────────────────────────────────────────────────
+async function loadFiles() {
+  const res = await fetch('/api/files');
+  const files = await res.json();
+  const section = $('files-section');
+  const list = $('files-list');
+
+  if (!files.length) { section.style.display = 'none'; return; }
+
+  section.style.display = 'block';
+  list.innerHTML = files.map(f => `
+    <div class="file-item">
+      <span class="file-icon">${f.name.match(/\.(mp4|mkv|webm|avi)$/i) ? '🎬' : '📄'}</span>
+      <span class="file-name" title="${f.name}">${f.name}</span>
+      <span class="file-size">${formatBytes(f.size)}</span>
+      <button class="file-dl" onclick="window.location='/api/files/${encodeURIComponent(f.name)}'">↓ bajar</button>
+    </div>
+  `).join('');
+}
+
+// Load files on startup
+loadFiles();
+</script>
+</body>
+</html>
