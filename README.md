@@ -1,80 +1,79 @@
-# 🚀 Batch Downloader
+# ⬇️ Batch Downloader
 
-Descarga lotes de videos desde Filemoon, TikTok, YouTube y 1000+ sitios más.
-Soporta archivos `.dlc` y genera `.zip` con todo al final.
-
----
-
-## ✅ Requisitos previos
-
-### 1. Node.js
-Descarga e instala desde: https://nodejs.org (versión 18 o superior)
-
-### 2. yt-dlp
-Descarga el ejecutable desde: https://github.com/yt-dlp/yt-dlp/releases
-
-**Windows:**  
-Descarga `yt-dlp.exe` y ponlo en la misma carpeta del proyecto  
-O agrégalo al PATH del sistema para usarlo desde cualquier lugar
-
-**macOS / Linux:**
-```bash
-# macOS
-brew install yt-dlp
-
-# Linux
-sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
-sudo chmod a+rx /usr/local/bin/yt-dlp
-```
+> **Descarga lotes de videos desde Filemoon, TikTok, YouTube y +1000 sitios.**  
+> Soporta archivos `.dlc`, exporta `.zip` y guarda directo en Google Drive.
 
 ---
 
-## ▶️ Instalación y arranque
+## 🚀 Versión Cloud — Google Colab + Drive
+
+Sin instalar nada. Abre el notebook, autoriza Drive y descarga.
+
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/djklmr2025/batch-downloader/blob/master/batch_downloader_colab.ipynb)
+
+| Paso | Qué hace |
+|------|----------|
+| 1️⃣ | Monta Google Drive e instala `yt-dlp` automáticamente |
+| 2️⃣ | Elige la carpeta de destino en tu Drive |
+| 3️⃣ | Sube y descifra tu archivo `.dlc` *(opcional)* |
+| 4️⃣ | Pega los links, elige calidad y pulsa **Descargar** |
+| 5️⃣ | Lista los archivos descargados con su tamaño |
+
+✨ **Calidades disponibles:** Mejor calidad · 1080p · 720p · 480p · Solo audio MP3
+
+---
+
+## 🖥️ Versión Local — Node.js
+
+Para correr la interfaz web en tu propia máquina.
+
+### Requisitos
+
+- [Node.js 18+](https://nodejs.org)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) — en el `PATH` o en la carpeta del proyecto
+
+### Instalación
 
 ```bash
-# 1. Entra a la carpeta del proyecto
+git clone https://github.com/djklmr2025/batch-downloader
 cd batch-downloader
-
-# 2. Instala las dependencias Node
 npm install
-
-# 3. Arranca el servidor
 node server.js
 ```
 
-Abre el navegador en: **http://localhost:3000**
+Abre **http://localhost:3000** en tu navegador.
 
 ---
 
-## 🎯 Cómo usarlo
+## ✨ Funciones
 
-### Opción A — Links directos
-1. Pega los enlaces en el textarea (uno por línea)
-2. Pulsa **⬇ Descargar Todo**
-3. Observa el progreso en tiempo real
-4. Cuando termine, pulsa **📦 Descargar ZIP con todo**
-
-### Opción B — Archivo .dlc
-1. Arrastra el archivo `.dlc` a la zona de drop (o haz clic para seleccionarlo)
-2. Los enlaces se descifran automáticamente y se cargan en el textarea
-3. Sigue desde el paso 2 de la Opción A
+| | |
+|-|-|
+| 📦 | **Descifrado `.dlc`** — arrastra el archivo y los links se cargan solos |
+| ⬇️ | **Descarga en lote** — cola con barra de progreso por archivo en tiempo real |
+| 🗜️ | **Exportar ZIP** — empaqueta todos los archivos de un solo clic |
+| ☁️ | **Google Drive** — en la versión Colab los archivos van directo a tu Drive |
+| 🎬 | **+1000 sitios** — Filemoon, YouTube, TikTok, Twitter/X, Instagram y más |
 
 ---
 
 ## 📁 Estructura
+
 ```
 batch-downloader/
-├── server.js       ← backend (Express + yt-dlp + ZIP)
-├── index.html      ← frontend (interfaz web)
-├── package.json    ← dependencias Node
-├── downloads/      ← aquí se guardan los archivos (se crea solo)
-└── uploads/        ← temporal para .dlc (se crea solo)
+├── 📓 batch_downloader_colab.ipynb   ← notebook Colab (cloud)
+├── 🖥️  server.js                     ← backend Express + yt-dlp
+├── 🌐 index.html                     ← frontend web
+├── 📦 package.json
+└── 📖 README.md
 ```
 
 ---
 
-## ⚠️ Notas
-- Los archivos se guardan en la carpeta `downloads/`
-- Si yt-dlp no está en el PATH, pon `yt-dlp.exe` en la misma carpeta del proyecto
-- El descifrado de `.dlc` requiere conexión a Internet (usa dcrypt.it)
-- El ZIP se genera en el momento, no se guarda en disco
+## ⚡ Stack
+
+`Node.js` · `Express` · `yt-dlp` · `Python` · `Google Colab` · `ipywidgets`
+
+---
+
+<p align="center">Hecho con ❤️ — powered by <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a></p>
